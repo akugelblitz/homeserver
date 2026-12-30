@@ -93,3 +93,19 @@ services:
       traefik.http.routers.traefik-dashboard.entrypoints: web,websecure
       traefik.http.routers.traefik-dashboard.service: api@internal
       traefik.http.routers.traefik-dashboard.middlewares: secure-auth-chain@file
+
+  whoami:
+    image: traefik/whoami:${WHOAMI_VERSION:-v1.12.0}
+    container_name: whoami
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - backbone-network
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.whoami.rule: Host(`whoami.${ROOT_FQDN}`)
+      traefik.http.routers.whoami.entrypoints: web,websecure
+      traefik.http.routers.whoami.service: whoami
+      traefik.http.routers.whoami.middlewares: secure-auth-chain@file
+      traefik.http.services.whoami.loadbalancer.server.port: "80"
