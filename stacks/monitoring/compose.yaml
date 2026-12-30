@@ -1,0 +1,138 @@
+name: monitoring
+
+networks:
+  backbone-network:
+    name: ${NETWORK_NAME:-backbone-network}
+    external: true
+
+# Prometheus TSDB is rebuildable time-series data — kept in a named Docker volume (not backed up to R2).
+volumes:
+  prometheus_data:
+
+services:
+  prometheus:
+    image: prom/prometheus:${PROMETHEUS_VERSION:-v3.17.0}
+    container_name: prometheus
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - backbone-network
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=${PROMETHEUS_RETENTION_TIME:-15d}
+      - --storage.tsdb.retention.size=${PROMETHEUS_RETENTION_SIZE:-2GB}
+      - --storage.tsdb.wal-compression
+      - --storage.tsdb.min-block-duration=2h
+      - --storage.tsdb.max-block-duration=24h
+      - --web.enable-lifecycle
+      - --web.external-url=https://prometheus.${PRIVATE_FQDN}
+      - --log.level=info
+    environment:
+      TZ: ${TZ:-Asia/Kolkata}
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:9090/-/healthy"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.prometheus.rule: Host(`prometheus.${PRIVATE_FQDN}`)
+      traefik.http.routers.prometheus.entrypoints: websecure
+      traefik.http.routers.prometheus.service: prometheus
+      traefik.http.routers.prometheus.middlewares: lan-chain@file
+      traefik.http.services.prometheus.loadbalancer.server.port: "9090"
+
+  grafana:
+    image: grafana/grafana:${GRAFANA_VERSION:-13.4.1}
+    container_name: grafana
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    user: "${PUID:-1000}:${PGID:-1000}"
+    networks:
+      - backbone-network
+    depends_on:
+      prometheus:
+        condition: service_healthy
+    # Small SQLite DB + user prefs live under /srv/data/grafana (backed up to R2).
+    volumes:
+      - ${DATA_DIR:-/srv/data}/grafana:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    environment:
+      TZ: ${TZ:-Asia/Kolkata}
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}
+      GF_SERVER_ROOT_URL: https://grafana.${PRIVATE_FQDN}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_LOG_MODE: console
+      GF_LOG_LEVEL: info
+      GF_METRICS_ENABLED: "true"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:3000/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.grafana.rule: Host(`grafana.${PRIVATE_FQDN}`)
+      traefik.http.routers.grafana.entrypoints: websecure
+      traefik.http.routers.grafana.service: grafana
+      traefik.http.routers.grafana.middlewares: lan-chain@file
+      traefik.http.services.grafana.loadbalancer.server.port: "3000"
+
+  cadvisor:
+    image: ghcr.io/google/cadvisor:${CADVISOR_VERSION:-v0.62.0}
+    container_name: cadvisor
+    restart: unless-stopped
+    privileged: true
+    cgroup: host
+    networks:
+      - backbone-network
+    devices:
+      - /dev/kmsg:/dev/kmsg
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker:/var/lib/docker:ro
+      - /dev/disk:/dev/disk:ro
+    command:
+      - --housekeeping_interval=30s
+      - --docker_only=true
+      - --store_container_labels=false
+      - --disable_metrics=percpu,sched,tcp,udp,disk,diskIO,hugetlb,referenced_memory,cpu_topology,resctrl,process,advtcp,cpuset,memory_numa
+
+  postgres_exporter:
+    image: quay.io/prometheuscommunity/postgres-exporter:${POSTGRES_EXPORTER_VERSION:-v0.21.1}
+    container_name: postgres-exporter
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - backbone-network
+    environment:
+      DATA_SOURCE_NAME: postgresql://${POSTGRES_EXPORTER_USER:-exporter}:${POSTGRES_EXPORTER_PASSWORD}@postgres:5432/postgres?sslmode=disable
+
+  redis_exporter:
+    image: oliver006/redis_exporter:${REDIS_EXPORTER_VERSION:-v1.101.1}
+    container_name: redis-exporter
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - backbone-network
+    environment:
+      REDIS_ADDR: redis://redis:6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD}

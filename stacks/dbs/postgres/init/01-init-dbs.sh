@@ -33,3 +33,18 @@ EOSQL
 }
 
 create_db_and_user "${AUTHELIA_DB_NAME:-authelia}" "${AUTHELIA_DB_USER:-authelia}" "${AUTHELIA_DB_PASSWORD}"
+
+# Optional least-privilege monitoring role (pg_monitor) for postgres_exporter
+if [ -n "${POSTGRES_EXPORTER_PASSWORD:-}" ]; then
+  exporter_user="${POSTGRES_EXPORTER_USER:-exporter}"
+  psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" <<-EOSQL
+    DO \$\$
+    BEGIN
+      IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = '${exporter_user}') THEN
+        EXECUTE format('CREATE ROLE %I LOGIN PASSWORD %L', '${exporter_user}', '${POSTGRES_EXPORTER_PASSWORD}');
+      END IF;
+    END
+    \$\$;
+    GRANT pg_monitor TO "${exporter_user}";
+EOSQL
+fi

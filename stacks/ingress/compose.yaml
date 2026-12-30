@@ -21,6 +21,8 @@ services:
     command: tunnel --no-autoupdate run
     environment:
       TUNNEL_TOKEN: ${TUNNEL_TOKEN}
+      TUNNEL_METRICS: 0.0.0.0:20241
+      TUNNEL_METRICS_UPDATE_FREQ: 15s
       TZ: ${TZ:-Asia/Kolkata}
 
   traefik:
@@ -55,6 +57,13 @@ services:
       - --api.insecure=true
       # Healthcheck ping
       - --ping=true
+      # Prometheus metrics (internal-only on backbone-network, NO published host port)
+      - --entryPoints.metrics.address=:8082
+      - --metrics.prometheus=true
+      - --metrics.prometheus.entryPoint=metrics
+      - --metrics.prometheus.addEntryPointsLabels=true
+      - --metrics.prometheus.addServicesLabels=true
+      - --metrics.prometheus.addRoutersLabels=true
       # Providers
       - --providers.docker=true
       - --providers.docker.exposedByDefault=false

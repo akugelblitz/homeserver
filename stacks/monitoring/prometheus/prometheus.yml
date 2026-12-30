@@ -1,0 +1,56 @@
+global:
+  scrape_interval: 30s
+  evaluation_interval: 30s
+  scrape_timeout: 10s
+  external_labels:
+    host: tars
+
+scrape_configs:
+  # --- Host OS (bare-metal prometheus-node-exporter on backbone-network gateway) ---
+  - job_name: node
+    static_configs:
+      - targets: ["172.20.0.1:9100"]
+        labels:
+          instance: tars
+
+  # --- Docker containers ---
+  - job_name: cadvisor
+    static_configs:
+      - targets: ["cadvisor:8080"]
+        labels:
+          instance: tars
+
+  # --- Monitoring stack self-metrics ---
+  - job_name: prometheus
+    static_configs:
+      - targets: ["prometheus:9090"]
+
+  - job_name: grafana
+    static_configs:
+      - targets: ["grafana:3000"]
+
+  # --- Ingress & Auth applications ---
+  - job_name: traefik
+    static_configs:
+      - targets: ["traefik:8082"]
+
+  - job_name: cloudflared
+    static_configs:
+      - targets: ["cloudflared:20241"]
+
+  - job_name: authelia
+    static_configs:
+      - targets: ["authelia:9959"]
+
+  # --- Databases ---
+  - job_name: postgres
+    static_configs:
+      - targets: ["postgres-exporter:9187"]
+        labels:
+          instance: postgres
+
+  - job_name: redis
+    static_configs:
+      - targets: ["redis-exporter:9121"]
+        labels:
+          instance: redis

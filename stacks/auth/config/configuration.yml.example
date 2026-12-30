@@ -100,6 +100,12 @@ notifier:
   filesystem:
     filename: /config/notification.txt
 
+# Prometheus metrics (internal-only on backbone-network at authelia:9959/metrics)
+telemetry:
+  metrics:
+    enabled: true
+    address: tcp://:9959/metrics
+
 identity_providers:
   oidc:
     hmac_secret: '{{ secret "/config/secrets/oidc_hmac_secret" }}'

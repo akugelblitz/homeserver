@@ -16,6 +16,7 @@ Internet ──► Cloudflare Edge (TLS) ──► cloudflared ──► traefik
 | `dbs` | `postgres` (18.7), `redis` (8.8.6) | `/srv/data/postgres`, named vol `redis_data` | **Yes** (`pg_dumpall`); skip Redis |
 | `auth` | `authelia` (4.39.28) | `/srv/data/authelia` (config, users, secrets) | **Yes** |
 | `karakeep` | `karakeep` (0.36.0), `karakeep-chrome`, `meilisearch` (v1.60.2) | `/srv/data/karakeep`, named vol `meilisearch_data` | **Yes** (`db.db`); skip Meilisearch |
+| `monitoring` | `prometheus` (v3.17.0), `grafana` (13.4.1), `cadvisor` (v0.62.0), `postgres-exporter` (v0.21.1), `redis-exporter` (v1.101.1) | `/srv/data/grafana`, named vol `prometheus_data` | **Yes** (Grafana); skip Prometheus TSDB |
 
 - **Zero host ports published** by default (`ufw` stays locked to LAN SSH only).
 - **SSD-friendly defaults:** stdout `INFO` logs (Docker daemon caps at `10m × 3`), no Traefik/Postgres log files, Redis AOF disabled (`save 3600 1`), `MEILI_NO_ANALYTICS=true`.
