@@ -1,0 +1,36 @@
+name: auth
+
+networks:
+  backbone-network:
+    name: ${NETWORK_NAME:-backbone-network}
+    external: true
+
+services:
+  authelia:
+    image: authelia/authelia:${AUTHELIA_VERSION:-4.39.28}
+    container_name: authelia
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    user: "${PUID:-1000}:${PGID:-1000}"
+    networks:
+      - backbone-network
+    # Runtime config, users DB, OIDC JWKS key, and secret files live in /srv/data/authelia (backed up to R2).
+    volumes:
+      - ${DATA_DIR:-/srv/data}/authelia:/config
+    environment:
+      TZ: ${TZ:-Asia/Kolkata}
+      X_AUTHELIA_CONFIG_FILTERS: template
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:9091/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.authelia.rule: Host(`auth.${ROOT_FQDN}`)
+      traefik.http.routers.authelia.entrypoints: web,websecure
+      traefik.http.routers.authelia.service: authelia
+      traefik.http.routers.authelia.middlewares: secure-chain@file
+      traefik.http.services.authelia.loadbalancer.server.port: "9091"

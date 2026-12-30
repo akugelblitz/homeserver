@@ -1,0 +1,60 @@
+http:
+  middlewares:
+    security-headers:
+      headers:
+        frameDeny: false
+        customFrameOptionsValue: SAMEORIGIN
+        contentTypeNosniff: true
+        stsSeconds: 31536000
+        stsIncludeSubdomains: true
+        stsPreload: true
+        referrerPolicy: strict-origin-when-cross-origin
+        customResponseHeaders:
+          X-Robots-Tag: none,noarchive,nosnippet,notranslate,noimageindex
+          Server: ""
+
+    compression:
+      compress: {}
+
+    rate-limit:
+      rateLimit:
+        average: 100
+        burst: 200
+        period: 1s
+
+    # Single authoritative Authelia ForwardAuth middleware (use `authelia@file` or `secure-auth-chain@file`)
+    authelia:
+      forwardAuth:
+        address: http://authelia:9091/api/authz/forward-auth
+        trustForwardHeader: true
+        authResponseHeaders:
+          - Remote-User
+          - Remote-Groups
+          - Remote-Email
+          - Remote-Name
+
+    # Standard chain for public/login endpoints (e.g. Authelia portal itself)
+    secure-chain:
+      chain:
+        middlewares:
+          - security-headers
+          - compression
+          - rate-limit
+
+    # Protected chain for everything requiring Authelia SSO
+    secure-auth-chain:
+      chain:
+        middlewares:
+          - security-headers
+          - compression
+          - rate-limit
+          - authelia
+
+tls:
+  options:
+    default:
+      minVersion: VersionTLS12
+      sniStrict: true
+      curvePreferences:
+        - CurveP384
+        - CurveP256

@@ -1,0 +1,106 @@
+name: karakeep
+
+networks:
+  backbone-network:
+    name: ${NETWORK_NAME:-backbone-network}
+    external: true
+
+# Search index is fully rebuildable — kept in a Docker named volume (not backed up to R2)
+volumes:
+  meilisearch_data:
+
+services:
+  web:
+    image: ghcr.io/karakeep-app/karakeep:${KARAKEEP_VERSION:-0.36.0}
+    container_name: karakeep
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - backbone-network
+    depends_on:
+      chrome:
+        condition: service_started
+      meilisearch:
+        condition: service_started
+    # SQLite DB (+ local assets if R2 is not configured) live in /srv/data/karakeep (backed up to R2)
+    volumes:
+      - ${DATA_DIR:-/srv/data}/karakeep:/data
+    environment:
+      TZ: ${TZ:-Asia/Kolkata}
+      DATA_DIR: /data
+      MEILI_ADDR: http://meilisearch:7700
+      MEILI_MASTER_KEY: ${MEILI_MASTER_KEY}
+      BROWSER_WEB_URL: http://chrome:9222
+      NEXTAUTH_URL: https://karakeep.${ROOT_FQDN}
+      NEXTAUTH_URL_INTERNAL: http://localhost:3000
+      NEXTAUTH_SECRET: ${NEXTAUTH_SECRET}
+      # Authelia OIDC
+      DISABLE_PASSWORD_AUTH: ${DISABLE_PASSWORD_AUTH:-true}
+      OAUTH_AUTO_REDIRECT: ${OAUTH_AUTO_REDIRECT:-true}
+      OAUTH_ALLOW_DANGEROUS_EMAIL_ACCOUNT_LINKING: "true"
+      OAUTH_WELLKNOWN_URL: https://auth.${ROOT_FQDN}/.well-known/openid-configuration
+      OAUTH_CLIENT_ID: ${OAUTH_CLIENT_ID:-karakeep}
+      OAUTH_CLIENT_SECRET: ${OAUTH_CLIENT_SECRET}
+      OAUTH_PROVIDER_NAME: Authelia
+      OAUTH_SCOPE: "openid email profile"
+      OAUTH_TOKEN_ENDPOINT_AUTH_METHOD: client_secret_basic
+      # Optional AI inference
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      INFERENCE_TEXT_MODEL: ${INFERENCE_TEXT_MODEL:-}
+      INFERENCE_IMAGE_MODEL: ${INFERENCE_IMAGE_MODEL:-}
+      # Optional Cloudflare R2 asset storage (active when endpoint/bucket/keys are set)
+      ASSET_STORE_S3_ENDPOINT: ${ASSET_STORE_S3_ENDPOINT:-}
+      ASSET_STORE_S3_REGION: ${ASSET_STORE_S3_REGION:-}
+      ASSET_STORE_S3_BUCKET: ${ASSET_STORE_S3_BUCKET:-}
+      ASSET_STORE_S3_ACCESS_KEY_ID: ${ASSET_STORE_S3_ACCESS_KEY_ID:-}
+      ASSET_STORE_S3_SECRET_ACCESS_KEY: ${ASSET_STORE_S3_SECRET_ACCESS_KEY:-}
+      ASSET_STORE_S3_FORCE_PATH_STYLE: ${ASSET_STORE_S3_FORCE_PATH_STYLE:-}
+    labels:
+      traefik.enable: "true"
+      traefik.http.services.karakeep.loadbalancer.server.port: "3000"
+      # Allow /api/* (OIDC callback, mobile app, browser extension API keys) past ForwardAuth;
+      # Karakeep enforces its own API-key/session auth on /api/*.
+      traefik.http.routers.karakeep-api.rule: Host(`karakeep.${ROOT_FQDN}`) && PathPrefix(`/api/`)
+      traefik.http.routers.karakeep-api.priority: "100"
+      traefik.http.routers.karakeep-api.entrypoints: web,websecure
+      traefik.http.routers.karakeep-api.service: karakeep
+      traefik.http.routers.karakeep-api.middlewares: secure-chain@file
+      # Protect web UI with Authelia ForwardAuth
+      traefik.http.routers.karakeep.rule: Host(`karakeep.${ROOT_FQDN}`)
+      traefik.http.routers.karakeep.priority: "50"
+      traefik.http.routers.karakeep.entrypoints: web,websecure
+      traefik.http.routers.karakeep.service: karakeep
+      traefik.http.routers.karakeep.middlewares: secure-auth-chain@file
+
+  chrome:
+    image: ghcr.io/karakeep-app/karakeep-chrome:${KARAKEEP_CHROME_VERSION:-release}
+    container_name: karakeep-chrome
+    restart: unless-stopped
+    init: true
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - backbone-network
+    command:
+      - --disable-gpu
+      - --disable-dev-shm-usage
+      - --hide-scrollbars
+      - --disable-blink-features=AutomationControlled
+      - --window-size=1440,900
+
+  meilisearch:
+    image: getmeili/meilisearch:${MEILISEARCH_VERSION:-v1.60.2}
+    container_name: karakeep-meilisearch
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - backbone-network
+    volumes:
+      - meilisearch_data:/meili_data
+    environment:
+      TZ: ${TZ:-Asia/Kolkata}
+      MEILI_NO_ANALYTICS: "true"
+      MEILI_MASTER_KEY: ${MEILI_MASTER_KEY}

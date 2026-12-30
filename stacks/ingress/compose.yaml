@@ -1,0 +1,95 @@
+name: ingress
+
+networks:
+  backbone-network:
+    name: ${NETWORK_NAME:-backbone-network}
+    driver: bridge
+    attachable: true
+    ipam:
+      config:
+        - subnet: ${NETWORK_SUBNET:-172.20.0.0/16}
+
+services:
+  cloudflared:
+    image: cloudflare/cloudflared:${CLOUDFLARED_VERSION:-2026.12.2}
+    container_name: cloudflared
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - backbone-network
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN}
+      TZ: ${TZ:-Asia/Kolkata}
+
+  traefik:
+    image: traefik:${TRAEFIK_VERSION:-v3.8.3}
+    container_name: traefik
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - backbone-network
+    # Host ports remain unpublished while traffic enters via cloudflared -> http://traefik:80.
+    # Uncomment if you later want direct LAN HTTPS after DNS-01 certs are issued:
+    # ports:
+    #   - "192.168.1.67:443:443"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./traefik/dynamic:/etc/traefik/dynamic:ro
+      - ${DATA_DIR:-/srv/data}/traefik/certs:/certs
+    environment:
+      TZ: ${TZ:-Asia/Kolkata}
+      CF_DNS_API_TOKEN: ${CF_DNS_API_TOKEN}
+    command:
+      # Global
+      - --global.checkNewVersion=false
+      - --global.sendAnonymousUsage=false
+      # Logging (stdout only — Docker caps json-file at 10m x 3 to protect the SSD)
+      - --log.level=INFO
+      - --accessLog=false
+      # API & Dashboard (internal only, exposed via router behind Authelia)
+      - --api.dashboard=true
+      - --api.insecure=false
+      # Healthcheck ping
+      - --ping=true
+      # Providers
+      - --providers.docker=true
+      - --providers.docker.exposedByDefault=false
+      - --providers.docker.network=${NETWORK_NAME:-backbone-network}
+      - --providers.docker.watch=true
+      - --providers.file.directory=/etc/traefik/dynamic
+      - --providers.file.watch=true
+      # EntryPoints
+      # `web` receives traffic from cloudflared over the private Docker bridge (TLS terminated at Cloudflare edge).
+      # Do NOT redirect web -> websecure here, or Cloudflare Tunnel will hit a redirect loop.
+      - --entryPoints.web.address=:80
+      - --entryPoints.web.forwardedHeaders.trustedIPs=127.0.0.1/32,${NETWORK_SUBNET:-172.20.0.0/16}
+      # `websecure` handles direct HTTPS + wildcard ACME cert via Cloudflare DNS-01 (staging by default).
+      - --entryPoints.websecure.address=:443
+      - --entryPoints.websecure.forwardedHeaders.trustedIPs=127.0.0.1/32,${NETWORK_SUBNET:-172.20.0.0/16}
+      - --entryPoints.websecure.http.tls=true
+      - --entryPoints.websecure.http.tls.certResolver=letsencrypt
+      - --entryPoints.websecure.http.tls.domains[0].main=${ROOT_FQDN}
+      - --entryPoints.websecure.http.tls.domains[0].sans=*.${ROOT_FQDN}
+      # ACME / Let's Encrypt (defaults to STAGING URL to prevent rate-limit bans)
+      - --certificatesResolvers.letsencrypt.acme.email=${LE_EMAIL}
+      - --certificatesResolvers.letsencrypt.acme.storage=/certs/acme.json
+      - --certificatesResolvers.letsencrypt.acme.caServer=${ACME_CA_SERVER:-https://acme-staging-v02.api.letsencrypt.org/directory}
+      - --certificatesResolvers.letsencrypt.acme.keyType=EC384
+      - --certificatesResolvers.letsencrypt.acme.dnsChallenge.provider=cloudflare
+      - --certificatesResolvers.letsencrypt.acme.dnsChallenge.resolvers=1.1.1.1:53,8.8.8.8:53
+      - --certificatesResolvers.letsencrypt.acme.dnsChallenge.propagation.delayBeforeChecks=30
+    healthcheck:
+      test: ["CMD", "traefik", "healthcheck", "--ping"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.traefik-dashboard.rule: Host(`traefik.${ROOT_FQDN}`)
+      traefik.http.routers.traefik-dashboard.entrypoints: web,websecure
+      traefik.http.routers.traefik-dashboard.service: api@internal
+      traefik.http.routers.traefik-dashboard.middlewares: secure-auth-chain@file

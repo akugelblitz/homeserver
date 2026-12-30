@@ -1,0 +1,77 @@
+name: dbs
+
+networks:
+  backbone-network:
+    name: ${NETWORK_NAME:-backbone-network}
+    external: true
+
+# Rebuildable cache data stays in a named Docker volume (not backed up to R2)
+volumes:
+  redis_data:
+
+services:
+  postgres:
+    image: postgres:${POSTGRES_VERSION:-18.7-trixie}
+    container_name: postgres
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - backbone-network
+    # No host ports published — accessible only on backbone-network as `postgres:5432`.
+    # PostgreSQL 18+ mounts at /var/lib/postgresql (NOT /var/lib/postgresql/data).
+    volumes:
+      - ${DATA_DIR:-/srv/data}/postgres:/var/lib/postgresql
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    environment:
+      TZ: ${TZ:-Asia/Kolkata}
+      POSTGRES_DB: ${POSTGRES_DB:-postgres}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      AUTHELIA_DB_NAME: ${AUTHELIA_DB_NAME:-authelia}
+      AUTHELIA_DB_USER: ${AUTHELIA_DB_USER:-authelia}
+      AUTHELIA_DB_PASSWORD: ${AUTHELIA_DB_PASSWORD}
+    command:
+      - postgres
+      - -c
+      - log_statement=none
+      - -c
+      - log_min_duration_statement=1000
+      - -c
+      - checkpoint_timeout=15min
+      - -c
+      - max_wal_size=512MB
+      - -c
+      - shared_buffers=256MB
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  redis:
+    image: redis:${REDIS_VERSION:-8.8.6-alpine}
+    container_name: redis
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - backbone-network
+    # No host ports published — accessible only on backbone-network as `redis:6379`.
+    volumes:
+      - redis_data:/data
+    environment:
+      TZ: ${TZ:-Asia/Kolkata}
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+    # SSD-friendly: disable AOF, snapshot at most once per hour if keys changed.
+    command:
+      - sh
+      - -c
+      - exec redis-server --save 3600 1 --appendonly no --requirepass "$${REDIS_PASSWORD}"
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$${REDIS_PASSWORD}\" --no-auth-warning ping | grep -q PONG"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s

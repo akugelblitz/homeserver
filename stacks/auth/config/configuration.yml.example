@@ -1,0 +1,123 @@
+# Copy to /srv/data/authelia/configuration.yml on tars (never commit secrets!)
+# Populate secret files under /srv/data/authelia/secrets/ (chmod 600):
+#   jwt_secret, session_secret, storage_encryption_key, postgres_password,
+#   redis_password, oidc_hmac_secret, oidc_jwks.pem, karakeep_client_secret_hash
+
+server:
+  address: tcp://:9091/
+  endpoints:
+    authz:
+      forward-auth:
+        implementation: ForwardAuth
+        authn_strategies:
+          - name: HeaderAuthorization
+            schemes:
+              - Basic
+              - Bearer
+          - name: CookieSession
+
+log:
+  level: info
+  format: text
+
+theme: auto
+
+totp:
+  issuer: kugelblitz.cc
+
+authentication_backend:
+  file:
+    path: /config/users_database.yml
+    password:
+      algorithm: argon2
+      argon2:
+        variant: argon2id
+        iterations: 3
+        memory: 65536
+        parallelism: 4
+        key_length: 32
+        salt_length: 16
+
+access_control:
+  default_policy: deny
+  networks:
+    - name: internal
+      networks:
+        - 127.0.0.1/32
+        - 172.20.0.0/16
+        - 192.168.1.0/24
+        - 100.64.0.0/10
+  rules:
+    - domain: auth.kugelblitz.cc
+      policy: bypass
+    - domain: "*.kugelblitz.cc"
+      subject:
+        - group:admin
+      policy: one_factor
+
+regulation:
+  max_retries: 5
+  find_time: 2m
+  ban_time: 10m
+
+identity_validation:
+  reset_password:
+    jwt_secret: '{{ secret "/config/secrets/jwt_secret" }}'
+    jwt_lifespan: 5 minutes
+    jwt_algorithm: HS256
+
+session:
+  name: authelia_session
+  secret: '{{ secret "/config/secrets/session_secret" }}'
+  same_site: lax
+  inactivity: 1h
+  expiration: 12h
+  remember_me: 1M
+  cookies:
+    - domain: kugelblitz.cc
+      authelia_url: https://auth.kugelblitz.cc
+      default_redirection_url: https://karakeep.kugelblitz.cc
+  redis:
+    host: redis
+    port: 6379
+    password: '{{ secret "/config/secrets/redis_password" }}'
+
+storage:
+  encryption_key: '{{ secret "/config/secrets/storage_encryption_key" }}'
+  postgres:
+    address: tcp://postgres:5432
+    database: authelia
+    schema: public
+    username: authelia
+    password: '{{ secret "/config/secrets/postgres_password" }}'
+    timeout: 15s
+
+# Start with filesystem notifier; swap to SMTP later if you want password reset emails
+notifier:
+  disable_startup_check: false
+  filesystem:
+    filename: /config/notification.txt
+
+identity_providers:
+  oidc:
+    hmac_secret: '{{ secret "/config/secrets/oidc_hmac_secret" }}'
+    jwks:
+      - key_id: main
+        algorithm: RS256
+        use: sig
+        key: '{{ secret "/config/secrets/oidc_jwks.pem" | mindent 10 "|" | msquote }}'
+    clients:
+      - client_id: karakeep
+        client_name: Karakeep
+        client_secret: '{{ secret "/config/secrets/karakeep_client_secret_hash" }}'
+        public: false
+        authorization_policy: one_factor
+        require_pkce: false
+        redirect_uris:
+          - https://karakeep.kugelblitz.cc/api/auth/callback/custom
+        scopes:
+          - openid
+          - email
+          - profile
+        userinfo_signed_response_alg: none
+        token_endpoint_auth_method: client_secret_basic
