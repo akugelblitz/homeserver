@@ -31,10 +31,10 @@ services:
       - no-new-privileges:true
     networks:
       - backbone-network
-    # Host ports remain unpublished while traffic enters via cloudflared -> http://traefik:80.
-    # Uncomment if you later want direct LAN HTTPS after DNS-01 certs are issued:
-    # ports:
-    #   - "192.168.1.67:443:443"
+    # `web` (:80) stays internal for cloudflared. `websecure` (:443) binds only to the LAN IP
+    # so private/non-tunneled services (entrypoints: websecure only) are reachable on LAN with real TLS.
+    ports:
+      - "${LAN_IP:-192.168.1.67}:443:443"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - ./traefik/dynamic:/etc/traefik/dynamic:ro

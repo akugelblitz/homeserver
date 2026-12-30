@@ -22,6 +22,14 @@ http:
         burst: 200
         period: 1s
 
+    # Defense-in-depth IP allowlist for private services (pair with entrypoints: websecure)
+    lan-only:
+      ipAllowList:
+        sourceRange:
+          - 127.0.0.1/32
+          - 192.168.1.0/24
+          - 100.64.0.0/10 # Tailscale CGNAT
+
     # Single authoritative Authelia ForwardAuth middleware (use `authelia@file` or `secure-auth-chain@file`)
     authelia:
       forwardAuth:
@@ -48,6 +56,16 @@ http:
           - security-headers
           - compression
           - rate-limit
+          - authelia
+
+    # Private-only chain (LAN / Tailscale + Authelia; pair with entrypoints: websecure)
+    lan-auth-chain:
+      chain:
+        middlewares:
+          - security-headers
+          - compression
+          - rate-limit
+          - lan-only
           - authelia
 
 tls:
