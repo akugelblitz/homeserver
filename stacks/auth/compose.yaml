@@ -30,7 +30,7 @@ services:
     labels:
       traefik.enable: "true"
       traefik.http.routers.authelia.rule: Host(`auth.${ROOT_FQDN}`)
-      traefik.http.routers.authelia.entrypoints: web,websecure
+      traefik.http.routers.authelia.entrypoints: web
       traefik.http.routers.authelia.service: authelia
       traefik.http.routers.authelia.middlewares: secure-chain@file
       traefik.http.services.authelia.loadbalancer.server.port: "9091"

@@ -71,8 +71,8 @@ services:
       - --entryPoints.websecure.forwardedHeaders.trustedIPs=127.0.0.1/32,${NETWORK_SUBNET:-172.20.0.0/16}
       - --entryPoints.websecure.http.tls=true
       - --entryPoints.websecure.http.tls.certResolver=letsencrypt
-      - --entryPoints.websecure.http.tls.domains[0].main=${ROOT_FQDN}
-      - --entryPoints.websecure.http.tls.domains[0].sans=*.${ROOT_FQDN}
+      - --entryPoints.websecure.http.tls.domains[0].main=${PRIVATE_FQDN}
+      - --entryPoints.websecure.http.tls.domains[0].sans=*.${PRIVATE_FQDN}
       # ACME / Let's Encrypt (defaults to STAGING URL to prevent rate-limit bans)
       - --certificatesResolvers.letsencrypt.acme.email=${LE_EMAIL}
       - --certificatesResolvers.letsencrypt.acme.storage=/certs/acme.json
@@ -89,10 +89,10 @@ services:
       start_period: 10s
     labels:
       traefik.enable: "true"
-      traefik.http.routers.traefik-dashboard.rule: Host(`traefik.${ROOT_FQDN}`)
-      traefik.http.routers.traefik-dashboard.entrypoints: web,websecure
+      traefik.http.routers.traefik-dashboard.rule: Host(`traefik.${PRIVATE_FQDN}`)
+      traefik.http.routers.traefik-dashboard.entrypoints: websecure
       traefik.http.routers.traefik-dashboard.service: api@internal
-      traefik.http.routers.traefik-dashboard.middlewares: secure-auth-chain@file
+      traefik.http.routers.traefik-dashboard.middlewares: lan-auth-chain@file
 
   whoami:
     image: traefik/whoami:${WHOAMI_VERSION:-v1.12.0}
@@ -105,7 +105,7 @@ services:
     labels:
       traefik.enable: "true"
       traefik.http.routers.whoami.rule: Host(`whoami.${ROOT_FQDN}`)
-      traefik.http.routers.whoami.entrypoints: web,websecure
+      traefik.http.routers.whoami.entrypoints: web
       traefik.http.routers.whoami.service: whoami
       traefik.http.routers.whoami.middlewares: secure-auth-chain@file
       traefik.http.services.whoami.loadbalancer.server.port: "80"

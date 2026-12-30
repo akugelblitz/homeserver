@@ -64,13 +64,13 @@ services:
       # Karakeep enforces its own API-key/session auth on /api/*.
       traefik.http.routers.karakeep-api.rule: Host(`karakeep.${ROOT_FQDN}`) && PathPrefix(`/api/`)
       traefik.http.routers.karakeep-api.priority: "100"
-      traefik.http.routers.karakeep-api.entrypoints: web,websecure
+      traefik.http.routers.karakeep-api.entrypoints: web
       traefik.http.routers.karakeep-api.service: karakeep
       traefik.http.routers.karakeep-api.middlewares: secure-chain@file
       # Protect web UI with Authelia ForwardAuth
       traefik.http.routers.karakeep.rule: Host(`karakeep.${ROOT_FQDN}`)
       traefik.http.routers.karakeep.priority: "50"
-      traefik.http.routers.karakeep.entrypoints: web,websecure
+      traefik.http.routers.karakeep.entrypoints: web
       traefik.http.routers.karakeep.service: karakeep
       traefik.http.routers.karakeep.middlewares: secure-auth-chain@file
 
