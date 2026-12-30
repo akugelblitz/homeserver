@@ -105,7 +105,7 @@ identity_providers:
       - key_id: main
         algorithm: RS256
         use: sig
-        key: '{{ secret "/config/secrets/oidc_jwks.pem" | mindent 10 "|" | msquote }}'
+        key: {{ secret "/config/secrets/oidc_jwks.pem" | mindent 10 "|" | msquote }}
     clients:
       - client_id: karakeep
         client_name: Karakeep
