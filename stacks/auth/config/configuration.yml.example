@@ -50,6 +50,8 @@ access_control:
   rules:
     - domain: auth.kugelblitz.cc
       policy: bypass
+    - domain: "*.int.kugelblitz.cc"
+      policy: bypass
     - domain: "*.kugelblitz.cc"
       subject:
         - group:admin

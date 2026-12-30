@@ -31,10 +31,11 @@ services:
       - no-new-privileges:true
     networks:
       - backbone-network
-    # `web` (:80) stays internal for cloudflared. `websecure` (:443) binds only to the LAN IP
-    # so private/non-tunneled services (entrypoints: websecure only) are reachable on LAN with real TLS.
+    # `web` (:80) stays internal for cloudflared. `websecure` (:443) and dashboard (:8080)
+    # bind only to the LAN IP so private services are reachable directly on LAN.
     ports:
       - "${LAN_IP:-192.168.1.67}:443:443"
+      - "${LAN_IP:-192.168.1.67}:8080:8080"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - ./traefik/dynamic:/etc/traefik/dynamic:ro
@@ -49,9 +50,9 @@ services:
       # Logging (stdout only — Docker caps json-file at 10m x 3 to protect the SSD)
       - --log.level=INFO
       - --accessLog=false
-      # API & Dashboard (internal only, exposed via router behind Authelia)
+      # API & Dashboard (LAN-only on :8080 via bound port above, and traefik.int.<domain> on :443)
       - --api.dashboard=true
-      - --api.insecure=false
+      - --api.insecure=true
       # Healthcheck ping
       - --ping=true
       # Providers
@@ -92,7 +93,7 @@ services:
       traefik.http.routers.traefik-dashboard.rule: Host(`traefik.${PRIVATE_FQDN}`)
       traefik.http.routers.traefik-dashboard.entrypoints: websecure
       traefik.http.routers.traefik-dashboard.service: api@internal
-      traefik.http.routers.traefik-dashboard.middlewares: lan-auth-chain@file
+      traefik.http.routers.traefik-dashboard.middlewares: lan-chain@file
 
   whoami:
     image: traefik/whoami:${WHOAMI_VERSION:-v1.12.0}

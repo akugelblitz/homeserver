@@ -58,7 +58,16 @@ http:
           - rate-limit
           - authelia
 
-    # Private-only chain (LAN / Tailscale + Authelia; pair with entrypoints: websecure)
+    # Private-only chain (LAN / Tailscale, NO Authelia; pair with entrypoints: websecure)
+    lan-chain:
+      chain:
+        middlewares:
+          - security-headers
+          - compression
+          - rate-limit
+          - lan-only
+
+    # Private-only chain with Authelia (optional for sensitive internal apps)
     lan-auth-chain:
       chain:
         middlewares:
