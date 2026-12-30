@@ -1,0 +1,28 @@
+# Self-hosted ntfy server configuration (non-secret; base-url set via NTFY_BASE_URL env)
+listen-http: ":8080"
+behind-proxy: true
+
+# Authentication & access control (deny-all by default — users/tokens required)
+auth-file: "/var/lib/ntfy/user.db"
+auth-default-access: "deny-all"
+enable-login: true
+enable-signup: false
+
+# SSD-friendly cache & attachment limits
+cache-file: "/var/lib/ntfy/cache.db"
+cache-duration: "12h"
+attachment-cache-dir: "/var/lib/ntfy/attachments"
+attachment-total-size-limit: "100M"
+attachment-file-size-limit: "10M"
+attachment-expiry-duration: "3h"
+
+# Upstream relay for iOS instant push notifications (only message IDs are sent, never message content).
+# Android connects directly to this server without touching ntfy.sh.
+upstream-base-url: "https://ntfy.sh"
+
+# Dedicated internal-only Prometheus metrics endpoint (NOT served on public :8080)
+metrics-listen-http: ":9090"
+
+# Stdout INFO logging (capped by Docker daemon json-file policy)
+log-level: "info"
+log-format: "text"

@@ -1,0 +1,43 @@
+name: ntfy
+
+networks:
+  backbone-network:
+    name: ${NETWORK_NAME:-backbone-network}
+    external: true
+
+services:
+  ntfy:
+    image: binwiederhier/ntfy:${NTFY_VERSION:-v2.41.0}
+    container_name: ntfy
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    user: "${PUID:-1000}:${PGID:-1000}"
+    networks:
+      - backbone-network
+    # Auth DB (user.db), short-lived cache, and small attachment dir live under /srv/data/ntfy.
+    volumes:
+      - ${DATA_DIR:-/srv/data}/ntfy:/var/lib/ntfy
+      - ./server.yml:/etc/ntfy/server.yml:ro
+    environment:
+      TZ: ${TZ:-Asia/Kolkata}
+      NTFY_BASE_URL: https://ntfy.${ROOT_FQDN}
+    command:
+      - serve
+      - --config
+      - /etc/ntfy/server.yml
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --tries=1 http://127.0.0.1:8080/v1/health -O - | grep -q '\"healthy\":true'"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    labels:
+      traefik.enable: "true"
+      # Public via Cloudflare Tunnel (no Authelia ForwardAuth so mobile apps can use ntfy's own token/login auth;
+      # no compression middleware so SSE/WebSocket push streams stay unbuffered).
+      traefik.http.routers.ntfy.rule: Host(`ntfy.${ROOT_FQDN}`)
+      traefik.http.routers.ntfy.entrypoints: web
+      traefik.http.routers.ntfy.service: ntfy
+      traefik.http.routers.ntfy.middlewares: security-headers@file,rate-limit@file
+      traefik.http.services.ntfy.loadbalancer.server.port: "8080"

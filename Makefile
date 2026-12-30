@@ -4,7 +4,7 @@ SHELL := /bin/bash
 ROOT_DIR := $(CURDIR)
 
 CORE_STACKS := ingress dbs auth
-APP_STACKS  := karakeep monitoring
+APP_STACKS  := karakeep monitoring ntfy
 ALL_STACKS  := $(CORE_STACKS) $(APP_STACKS)
 
 # Root env file (falls back to .env.example during dry validation)
@@ -42,10 +42,10 @@ init-data:
 	@set -a; source "$(ROOT_ENV)"; set +a; \
 	dir="$${DATA_DIR:-/srv/data}"; \
 	echo "Creating data directories under $$dir..."; \
-	sudo mkdir -p "$$dir/traefik/certs" "$$dir/postgres" "$$dir/authelia/secrets" "$$dir/karakeep" "$$dir/grafana"; \
+	sudo mkdir -p "$$dir/traefik/certs" "$$dir/postgres" "$$dir/authelia/secrets" "$$dir/karakeep" "$$dir/grafana" "$$dir/ntfy/attachments"; \
 	sudo touch "$$dir/traefik/certs/acme.json"; \
 	sudo chmod 600 "$$dir/traefik/certs/acme.json"; \
-	sudo chown -R "$${PUID:-1000}:$${PGID:-1000}" "$$dir/authelia" "$$dir/karakeep" "$$dir/grafana"; \
+	sudo chown -R "$${PUID:-1000}:$${PGID:-1000}" "$$dir/authelia" "$$dir/karakeep" "$$dir/grafana" "$$dir/ntfy"; \
 	sudo chmod 700 "$$dir/authelia/secrets"; \
 	echo "Done."
 
