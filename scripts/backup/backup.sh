@@ -96,7 +96,6 @@ BACKUP_PATHS=(
   "$STAGE_DIR"
 )
 [[ -d "$DATA_DIR/authelia" ]] && BACKUP_PATHS+=("$DATA_DIR/authelia")
-[[ -d "$DATA_DIR/grafana/dashboards" ]] && BACKUP_PATHS+=("$DATA_DIR/grafana/dashboards")
 [[ -f "$DATA_DIR/traefik/certs/acme.json" ]] && BACKUP_PATHS+=("$DATA_DIR/traefik/certs/acme.json")
 
 restic backup \
