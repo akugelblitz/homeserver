@@ -30,26 +30,36 @@ cleanup() {
 }
 trap cleanup EXIT
 
-notify() {
+notify_ok() {
   local title="$1"
-  local priority="$2"
-  local msg="$3"
-  if [[ -n "${NTFY_URL:-}" ]]; then
+  local msg="$2"
+  if [[ -x /usr/local/bin/notify-local ]]; then
+    /usr/local/bin/notify-local "${NTFY_LOCAL_TOPIC:-tars-events}" "$title" "$msg" "low" "floppy_disk" || true
+  elif [[ -n "${NTFY_URL:-}" ]]; then
     local auth_args=()
-    if [[ -n "${NTFY_TOKEN:-}" ]]; then
-      auth_args=(-H "Authorization: Bearer ${NTFY_TOKEN}")
-    fi
+    [[ -n "${NTFY_TOKEN:-}" ]] && auth_args=(-H "Authorization: Bearer ${NTFY_TOKEN}")
     curl -fsS --max-time 10 "${auth_args[@]}" \
-      -H "Title: ${title}" \
-      -H "Priority: ${priority}" \
-      -d "$msg" "$NTFY_URL" >/dev/null || true
+      -H "Title: ${title}" -H "Priority: low" -d "$msg" "$NTFY_URL" >/dev/null || true
+  fi
+}
+
+notify_fail() {
+  local title="$1"
+  local msg="$2"
+  if [[ -x /usr/local/bin/notify-ntfy ]]; then
+    /usr/local/bin/notify-ntfy "$title" "$msg" "high" "rotating_light" || true
+  elif [[ -n "${NTFY_URL:-}" ]]; then
+    local auth_args=()
+    [[ -n "${NTFY_TOKEN:-}" ]] && auth_args=(-H "Authorization: Bearer ${NTFY_TOKEN}")
+    curl -fsS --max-time 10 "${auth_args[@]}" \
+      -H "Title: ${title}" -H "Priority: high" -d "$msg" "$NTFY_URL" >/dev/null || true
   fi
 }
 
 on_error() {
   local line="$1"
   echo "ERROR: backup failed at line $line" >&2
-  notify "tars backup FAILED" "high" "Weekly restic backup failed at line $line on $(date -u +%Y-%m-%dT%H:%M:%SZ). Check: journalctl -u tars-backup.service"
+  notify_fail "tars backup FAILED" "Weekly restic backup failed at line $line on $(date -u +%Y-%m-%dT%H:%M:%SZ). Check: journalctl -u tars-backup.service"
 }
 trap 'on_error $LINENO' ERR
 
@@ -114,4 +124,4 @@ restic forget \
   --prune
 
 echo "Backup completed successfully at $(date -u +%Y-%m-%dT%H:%M:%SZ)."
-notify "tars backup OK" "low" "Weekly restic backup to R2 succeeded at $(date -u +%Y-%m-%dT%H:%M:%SZ)."
+notify_ok "tars backup OK" "Weekly restic backup to R2 succeeded at $(date -u +%Y-%m-%dT%H:%M:%SZ)."
