@@ -1,0 +1,11 @@
+[Unit]
+Description=Run tars weekly restic backup every Sunday at 03:30 UTC (09:00 IST)
+
+[Timer]
+OnCalendar=Sun *-*-* 03:30:00 UTC
+Persistent=true
+RandomizedDelaySec=10m
+Unit=tars-backup.service
+
+[Install]
+WantedBy=timers.target

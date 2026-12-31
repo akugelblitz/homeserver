@@ -1,0 +1,11 @@
+[Unit]
+Description=Weekly restic backup of tars homeserver to Cloudflare R2
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/tars-backup.sh
+Nice=10
+IOSchedulingClass=idle
+Environment=RESTIC_ENV_FILE=/etc/restic/r2.env
