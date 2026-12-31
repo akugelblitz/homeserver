@@ -4,6 +4,13 @@ networks:
   backbone-network:
     name: ${NETWORK_NAME:-backbone-network}
     external: true
+  # Isolate headless Chrome (needs internet egress to crawl bookmarks, NOT access to backbone-network)
+  karakeep-browser:
+    driver: bridge
+  # Strictly internal network for Meilisearch (no internet or backbone-network access)
+  karakeep-search:
+    driver: bridge
+    internal: true
 
 # Search index is fully rebuildable — kept in a Docker named volume (not backed up to R2)
 volumes:
@@ -19,6 +26,8 @@ services:
       - no-new-privileges:true
     networks:
       - backbone-network
+      - karakeep-browser
+      - karakeep-search
     depends_on:
       chrome:
         condition: service_started
@@ -37,6 +46,7 @@ services:
       NEXTAUTH_URL_INTERNAL: http://localhost:3000
       NEXTAUTH_SECRET: ${NEXTAUTH_SECRET}
       # Authelia OIDC
+      DISABLE_SIGNUPS: ${DISABLE_SIGNUPS:-true}
       DISABLE_PASSWORD_AUTH: ${DISABLE_PASSWORD_AUTH:-true}
       OAUTH_AUTO_REDIRECT: ${OAUTH_AUTO_REDIRECT:-true}
       OAUTH_ALLOW_DANGEROUS_EMAIL_ACCOUNT_LINKING: "true"
@@ -84,7 +94,7 @@ services:
     security_opt:
       - no-new-privileges:true
     networks:
-      - backbone-network
+      - karakeep-browser
     command:
       - --disable-gpu
       - --disable-dev-shm-usage
@@ -100,7 +110,7 @@ services:
     security_opt:
       - no-new-privileges:true
     networks:
-      - backbone-network
+      - karakeep-search
     volumes:
       - meilisearch_data:/meili_data
     environment:

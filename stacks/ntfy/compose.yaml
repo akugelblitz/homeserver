@@ -39,5 +39,5 @@ services:
       traefik.http.routers.ntfy.rule: Host(`ntfy.${ROOT_FQDN}`)
       traefik.http.routers.ntfy.entrypoints: web
       traefik.http.routers.ntfy.service: ntfy
-      traefik.http.routers.ntfy.middlewares: security-headers@file,rate-limit@file
+      traefik.http.routers.ntfy.middlewares: security-headers@file,rate-limit-cf@file
       traefik.http.services.ntfy.loadbalancer.server.port: "8080"

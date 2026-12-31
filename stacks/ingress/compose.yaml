@@ -32,7 +32,8 @@ services:
     security_opt:
       - no-new-privileges:true
     networks:
-      - backbone-network
+      backbone-network:
+        ipv4_address: ${TRAEFIK_IP:-172.20.0.250}
     # `web` (:80) stays internal for cloudflared. `websecure` (:443) and dashboard (:8080)
     # bind only to the LAN IP so private services are reachable directly on LAN.
     ports:

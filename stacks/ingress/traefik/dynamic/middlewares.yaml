@@ -5,6 +5,7 @@ http:
         frameDeny: false
         customFrameOptionsValue: SAMEORIGIN
         contentTypeNosniff: true
+        forceSTSHeader: true
         stsSeconds: 31536000
         stsIncludeSubdomains: true
         stsPreload: true
@@ -16,11 +17,22 @@ http:
     compression:
       compress: {}
 
+    # LAN/direct rate limiter (uses real remote TCP IP)
     rate-limit:
       rateLimit:
         average: 100
         burst: 200
         period: 1s
+
+    # Tunnel-only rate limiter keyed by Cloudflare's real client IP header
+    # (only attach on the `web` entrypoint, which is reachable solely via cloudflared)
+    rate-limit-cf:
+      rateLimit:
+        average: 100
+        burst: 200
+        period: 1s
+        sourceCriterion:
+          requestHeaderName: Cf-Connecting-Ip
 
     # Defense-in-depth IP allowlist for private services (pair with entrypoints: websecure)
     lan-only:
@@ -47,7 +59,7 @@ http:
         middlewares:
           - security-headers
           - compression
-          - rate-limit
+          - rate-limit-cf
 
     # Protected chain for everything requiring Authelia SSO
     secure-auth-chain:
@@ -55,7 +67,7 @@ http:
         middlewares:
           - security-headers
           - compression
-          - rate-limit
+          - rate-limit-cf
           - authelia
 
     # Private-only chain (LAN / Tailscale, NO Authelia; pair with entrypoints: websecure)
