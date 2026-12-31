@@ -11,6 +11,18 @@ contactPoints:
           url: ${NTFY_ALERTS_URL}
           httpMethod: POST
 
+  - orgId: 1
+    name: ntfy-local
+    receivers:
+      - uid: ntfy_local_webhook
+        type: webhook
+        disableResolveMessage: true
+        settings:
+          url: ${NTFY_LOCAL_URL}
+          httpMethod: POST
+          authorization_scheme: Bearer
+          authorization_credentials: ${NTFY_LOCAL_TOKEN}
+
 policies:
   - orgId: 1
     receiver: ntfy-alerts
@@ -20,3 +32,10 @@ policies:
     group_wait: 30s
     group_interval: 5m
     repeat_interval: 4h
+    routes:
+      - receiver: ntfy-local
+        matchers:
+          - severity = info
+        group_wait: 30s
+        group_interval: 5m
+        repeat_interval: 4h
