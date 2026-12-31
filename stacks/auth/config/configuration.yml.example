@@ -72,9 +72,9 @@ session:
   name: authelia_session
   secret: '{{ secret "/config/secrets/session_secret" }}'
   same_site: lax
-  inactivity: 1h
-  expiration: 12h
-  remember_me: 1M
+  inactivity: 7d
+  expiration: 30d
+  remember_me: 3M
   cookies:
     - domain: kugelblitz.cc
       authelia_url: https://auth.kugelblitz.cc
